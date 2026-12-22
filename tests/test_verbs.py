@@ -635,7 +635,7 @@ def test_fail_not_exist_metadataPrefix(app):
 
             tree = etree.fromstring(result.data)
 
-            _check_xml_error(tree, code="badArgument")
+            _check_xml_error(tree, code="cannotDisseminateFormat")
 
 
 def test_listrecords_fail_missing_metadataPrefix(app):

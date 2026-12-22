@@ -4,7 +4,7 @@
 
 """OAI-PMH 2.0 server."""
 
-from flask import Blueprint, make_response
+from flask import Blueprint, make_response, request
 from invenio_pidstore.errors import PIDDoesNotExistError
 from itsdangerous import BadSignature
 from lxml import etree
@@ -38,6 +38,15 @@ def validation_error(exception):
     if messages is None:
         messages = getattr(exception, "data", {"messages": None})["messages"]
 
+    def error_code(field):
+        """Return the OAI-PMH error code for an invalid argument."""
+        if field == "verb":
+            return "badVerb"
+        # a value was sent, so the repository does not support that format
+        if field == "metadataPrefix" and request.values.get("metadataPrefix"):
+            return "cannotDisseminateFormat"
+        return "badArgument"
+
     def extract_errors():
         """Extract errors from exception."""
         if isinstance(messages, dict):
@@ -45,23 +54,14 @@ def validation_error(exception):
                 # webargs >=6.0.0b7
                 for location, field_data in messages.items():
                     for field, message in field_data.items():
-                        if field == "verb":
-                            yield "badVerb", "\n".join(message)
-                        else:
-                            yield "badArgument", "\n".join(message)
+                        yield error_code(field), "\n".join(message)
             except AttributeError:
                 # webargs < 6.0.0b7
                 for field, message in messages.items():
-                    if field == "verb":
-                        yield "badVerb", "\n".join(message)
-                    else:
-                        yield "badArgument", "\n".join(message)
+                    yield error_code(field), "\n".join(message)
         else:
             for field in exception.field_names:
-                if field == "verb":
-                    yield "badVerb", "\n".join(messages)
-                else:
-                    yield "badArgument", "\n".join(messages)
+                yield error_code(field), "\n".join(messages)
 
             if not exception.field_names:
                 yield "badArgument", "\n".join(messages)
